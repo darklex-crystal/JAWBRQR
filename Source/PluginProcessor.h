@@ -80,7 +80,10 @@ public:
     bool  hostIsPlaying = false;
     double hostPpq = 0.0;
     float hostBpm = 120.0f;
-    bool  editorOpen = false;
+    std::atomic<bool> editorOpen { false };
+    std::atomic<float> uiModWheel { 0.0f }, pendingModWheel { -1.0f }, pendingPitch { 2.0f };
+    std::atomic<bool> pendingPanic { false };
+    void requestPanic() noexcept { pendingPanic.store(true); }
 
     juce::MidiKeyboardState keyboardState;
 
@@ -95,6 +98,7 @@ private:
     juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     int currentPreset = 0;
+    std::vector<float> monoScratch;
     float measuredCpu = 0.0f;
     std::atomic<float> meterPeak { 0.0f };
 

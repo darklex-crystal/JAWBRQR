@@ -120,19 +120,13 @@ public:
 
         // SUB / NOISE : WAVE du sub + COLOR du bruit enfin exposés.
         // ROUTING a déménagé dans FILTER A (voir plus bas).
-        addPanel ("SUB  /  NOISE", 464, 4, 216, 150);
-        addKnob (s, jw::P_SUB_LEVEL, "SUB LVL", 472, 26, 48, 62, 40);
-        addKnob (s, jw::P_SUB_OCT, "SUB OCT", 472, 94, 48, 54, 36);
-        addChoice (s, jw::P_SUB_WAVE, "WAVE", 522, 32, 48, 52);
-        addKnob (s, jw::P_NOISE_COLOR, "COLOR", 522, 94, 48, 54, 36);
-        addKnob (s, jw::P_NOISE_LEVEL, "NOISE", 572, 26, 48, 62, 40);
-        addKnob (s, jw::P_RING_AMOUNT, "RING", 572, 94, 48, 54, 36);
-        auto* routingHint = new Label ({}, String::fromUTF8 ("ROUTING\n-> FILTER A"));
-        routingHint->setFont (Font (FontOptions (8.0f).withStyle ("Bold")));
-        routingHint->setColour (Label::textColourId, textFaint());
-        routingHint->setJustificationType (Justification::centred);
-        addAndMakeVisible (routingHint);
-        routingHint->setBounds (622, 44, 48, 72);
+        addPanel ("SUB / NOISE", 464, 4, 136, 150);
+        addKnob (s, jw::P_SUB_LEVEL, "SUB", 468, 26, 42, 62, 32);
+        addChoice (s, jw::P_SUB_WAVE, "WAVE", 512, 32, 44, 48);
+        addKnob (s, jw::P_NOISE_LEVEL, "NOISE", 556, 26, 42, 62, 32);
+        addKnob (s, jw::P_SUB_OCT, "OCT", 468, 94, 42, 54, 32);
+        addKnob (s, jw::P_NOISE_COLOR, "COLOR", 512, 94, 42, 54, 32);
+        addKnob (s, jw::P_RING_AMOUNT, "RING", 556, 94, 42, 54, 32);
 
         //--- FILTRES ----------------------------------------------
         // v2.1 : ROUTING vit ici maintenant ; FILTER B gagne DRIVE + KEY
@@ -192,29 +186,29 @@ public:
         addKnob (s, jw::P_POLY, "POLY", 518, 420, 42, 48, 30);
 
         //--- JAWBREAKER -------------------------------------------
-        addPanel ("JAWBREAKER", 568, 4, 384, 214);
-        sameKnob = addKnob (s, jw::P_JAW_AMOUNT, "JAWBREAKER", 578, 30, 140, 178, 128);
-        addKnob (s, jw::P_JAW_FOLD, "FOLD", 718, 40, 62, 70, 52);
-        addKnob (s, jw::P_JAW_TONE, "TONE", 782, 40, 62, 70, 52);
-        addKnob (s, jw::P_JAW_FEEDBACK, "FEEDBACK", 846, 40, 62, 70, 52);
-        addKnob (s, jw::P_JAW_MIX, "MIX", 750, 126, 62, 70, 52);
-        addKnob (s, jw::P_PUNCH_DECAY, "PUNCH DEC", 820, 126, 76, 70, 52);
+        addPanel ("JAWBREAKER", 608, 4, 344, 214);
+        sameKnob = addKnob (s, jw::P_JAW_AMOUNT, "JAWBREAKER", 616, 36, 116, 160, 106);
+        addKnob (s, jw::P_JAW_FOLD, "FOLD", 736, 40, 62, 70, 52);
+        addKnob (s, jw::P_JAW_TONE, "TONE", 804, 40, 62, 70, 52);
+        addKnob (s, jw::P_JAW_FEEDBACK, "FEEDBACK", 872, 40, 72, 70, 52);
+        addKnob (s, jw::P_JAW_MIX, "MIX", 752, 126, 62, 70, 52);
+        addKnob (s, jw::P_PUNCH_DECAY, "PUNCH DEC", 834, 126, 86, 70, 52);
 
         //--- ANALYSEUR --------------------------------------------
-        addPanel ("ANALYSER", 568, 224, 384, 246);
+        addPanel ("ANALYSER", 608, 224, 344, 246);
         spectrum = std::make_unique<SpectrumView>();
         spectrum->setAccent (c);
         spectrum->setSourceSpectrum ([this] (float* dest, int n) { proc.copySpectrum (dest, n); });
         spectrum->setSourceScope ([this] (float* l, float* r, int n) { proc.copyScope (l, r, n); });
         addAndMakeVisible (*spectrum);
-        spectrum->setBounds (576, 250, 368, 190);
+        spectrum->setBounds (616, 250, 328, 190);
 
         analyserMode = std::make_unique<ComboBox>();
         analyserMode->addItemList ({ "SPECTRUM", "SCOPE", "STEREO" }, 1);
         analyserMode->setSelectedId (1, dontSendNotification);
         analyserMode->onChange = [this] { spectrum->setMode (analyserMode->getSelectedId() - 1); };
-        analyserMode->setColour (ComboBox::backgroundColourId, Colour (0xff11151f));
-        analyserMode->setColour (ComboBox::textColourId, Colour (0xffdfe6f2));
+        analyserMode->setColour (ComboBox::backgroundColourId, Colour (0xff30183f));
+        analyserMode->setColour (ComboBox::textColourId, Colour (0xffffedcf));
         addAndMakeVisible (*analyserMode);
         analyserMode->setBounds (782, 228, 96, 22);
     }
@@ -251,10 +245,11 @@ public:
         addToggle (s, jw::P_LFO2_SYNC, "SYNC", 476, 70, 90, 20);
         addChoice (s, jw::P_LFO2_DIV, "DIVISION", 476, 96, 90, 24);
 
-        addPanel ("XY PAD", 608, 4, 180, 150);
+        addPanel ("XY PAD  ·  ASSIGN IN MATRIX", 608, 4, 180, 150);
         xyPad = std::make_unique<XyPad> (s, c);
         addAndMakeVisible (*xyPad);
         xyPad->setBounds (614, 24, 168, 124);
+        xyPad->setTooltip ("X and Y are independent bipolar modulation sources. Change SOURCE, DESTINATION and AMOUNT in the matrix.");
 
         addPanel ("MACROS", 796, 4, 156, 150);
         addKnob (s, jw::P_MACRO1, "M1", 800, 28, 72, 74, 50);
@@ -263,7 +258,7 @@ public:
         addKnob (s, jw::P_MACRO4, "M4", 872, 96, 72, 50, 38);
 
         //--- MATRICE DE MODULATION --------------------------------
-        addPanel ("MODULATION MATRIX — 8 SLOTS", 8, 162, 944, 286);
+        addPanel ("MODULATION MATRIX — 8 SLOTS  ·  XY X, XY Y, MOD WHEEL ARE ASSIGNABLE", 8, 162, 944, 286);
         for (int i = 0; i < 8; ++i)
         {
             const int col = i / 4;
@@ -313,8 +308,7 @@ public:
         addKnob (s, jw::P_SC_AMOUNT, "SC AMT", 336, 12, 70, 48, 34);
         addKnob (s, jw::P_SC_RELEASE, "SC REL", 410, 12, 70, 48, 34);
         addToggle (s, jw::P_BYPASS_FX, "BYPASS ALL FX", 830, 30, 110, 18);
-        addToggle (s, jw::P_EQ_ON, "EQ", 500, 30, 60, 18);
-        addToggle (s, jw::P_COMP_ON, "COMP", 560, 30, 70, 18);
+
 
         //--- grille 3 x 3 ------------------------------------------
         struct FxDef
@@ -364,6 +358,7 @@ public:
             {
                 addKnob (s, jw::P_OUT_VOLUME, "OUT", x + 10, y + 30, 66, 84, 48);
                 addKnob (s, jw::P_OUT_PAN, "PAN", x + 82, y + 30, 66, 84, 48);
+                addKnob (s, jw::P_BEND_RANGE, "BEND", x + 154, y + 30, 66, 84, 48);
                 // v2.1 : l'ancien 3e knob MACRO4 en double (déjà dans MOD)
                 // est remplacé par un rappel : le limiteur est toujours actif.
                 auto* limLabel = new Label ({}, String::fromUTF8 ("LIMITER\nTOUJOURS ACTIF"));
@@ -371,7 +366,7 @@ public:
                 limLabel->setColour (Label::textColourId, textDim());
                 limLabel->setJustificationType (Justification::centred);
                 addAndMakeVisible (limLabel);
-                limLabel->setBounds (x + 154, y + 44, 140, 36);
+                limLabel->setBounds (x + 222, y + 44, 78, 36);
             }
         }
     }
@@ -423,13 +418,7 @@ public:
         makeBtn ("GENERATE", 30, 336, 120, 28, [this] { generate(); });
         makeBtn ("MUTATE", 160, 336, 120, 28, [this] { mutate(); });
         makeBtn ("CLEAR", 30, 370, 74, 26, [this] { clearPattern(); });
-        freezeBtn = makeBtn ("FREEZE", 112, 370, 74, 26, [this]
-        {
-            proc.engine.seqFreeze = ! proc.engine.seqFreeze;
-            if (freezeBtn) freezeBtn->setToggleState (proc.engine.seqFreeze, dontSendNotification);
-            repaint();
-        });
-        makeBtn ("RANDOM FX", 194, 370, 86, 26, [this] { randomiseFx(); });
+        // No random-FX button or ambiguous freeze toggle. Keep edit/generate/clear.
 
         auto* seqHelp = new Label ({}, String::fromUTF8 (
             "SEQ : SEQUENCEUR — joue ses pas meme sans note tenue\n"
@@ -682,15 +671,6 @@ public:
         if (grid) grid->repaint();
     }
 
-    void randomiseFx()
-    {
-        auto& r = Random::getSystemRandom();
-        proc.apvts.getParameter (jw::paramTable()[jw::P_JAW_AMOUNT].id)->setValueNotifyingHost (r.nextFloat());
-        proc.apvts.getParameter (jw::paramTable()[jw::P_JAW_FOLD].id)->setValueNotifyingHost (r.nextFloat());
-        proc.apvts.getParameter (jw::paramTable()[jw::P_FLTA_CUTOFF].id)->setValueNotifyingHost (r.nextFloat());
-        proc.apvts.getParameter (jw::paramTable()[jw::P_FLTA_RES].id)->setValueNotifyingHost (r.nextFloat() * 0.8f);
-    }
-
     std::unique_ptr<StepGrid> grid;
 
 private:
@@ -700,7 +680,6 @@ private:
     // v2.1
     NeonChoice* patternChoice = nullptr;
     TextButton* patternBtns[4] = { nullptr, nullptr, nullptr, nullptr };
-    TextButton* freezeBtn = nullptr;
     TextButton* accBtn = nullptr;
     TextButton* slideBtn = nullptr;
     Label* stepLabel = nullptr;
@@ -770,18 +749,12 @@ public:
         addAndMakeVisible (initBtn);
         initBtn.setBounds (562, 12, 54, 24);
 
-        //--- thème --------------------------------------------------
-        themeBox.addItemList ({ "CYBER CYAN", "TOXIC GREEN", "ULTRAVIOLET", "BLOOD RED",
-                                "REACTOR ORANGE", "HOT PINK", "ELECTRIC BLUE", "ICE WHITE" }, 1);
-        themeBox.setSelectedId (1, dontSendNotification);
-        themeBox.onChange = [this]
-        {
-            const int idx = jlimit (0, 7, themeBox.getSelectedId() - 1);
-            accent = themes()[(size_t) idx].accent;
-            applyAccent();
-        };
-        addAndMakeVisible (themeBox);
-        themeBox.setBounds (622, 12, 106, 24);
+        // Route active de la molette, directement visible.
+        wheelRoute.setJustificationType(Justification::centred);
+        wheelRoute.setFont(Font(FontOptions(10.0f).withStyle("Bold")));
+        wheelRoute.setColour(Label::textColourId, textMain());
+        addAndMakeVisible(wheelRoute);
+        wheelRoute.setBounds(622,12,106,24);
 
         //--- qualité ------------------------------------------------
         qualityBox.addItemList ({ "ECO", "NORMAL", "HIGH", "ULTRA" }, 1);
@@ -798,7 +771,7 @@ public:
 
         //--- panique ------------------------------------------------
         panicBtn.setButtonText ("PANIC");
-        panicBtn.onClick = [this] { proc.engine.panic(); };
+        panicBtn.onClick = [this] { proc.requestPanic(); };
         addAndMakeVisible (panicBtn);
         panicBtn.setBounds (886, 12, 64, 24);
 
@@ -809,8 +782,7 @@ public:
         pitchWheel.setValue (0.0);
         pitchWheel.onValueChange = [this]
         {
-            const float bend = (float) pitchWheel.getValue() * proc.engine.params[jw::P_BEND_RANGE];
-            proc.engine.bendSemis = bend;
+            proc.pendingPitch.store((float)pitchWheel.getValue());
         };
         addAndMakeVisible (pitchWheel);
         pitchWheel.setBounds (10, 566, 20, 66);
@@ -819,7 +791,8 @@ public:
         modWheel.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
         modWheel.setRange (0.0, 1.0, 0.0);
         modWheel.setValue (0.0);
-        modWheel.onValueChange = [this] { proc.engine.modWheel = (float) modWheel.getValue(); };
+        modWheel.onValueChange = [this] { proc.pendingModWheel.store((float)modWheel.getValue()); };
+        modWheel.setTooltip("MIDI CC1 / Mod wheel. Assign its destination in MOD.");
         addAndMakeVisible (modWheel);
         modWheel.setBounds (36, 566, 20, 66);
 
@@ -828,21 +801,21 @@ public:
         keyboard->setKeyWidth (19.0f);
         keyboard->setLowestVisibleKey (24);
         keyboard->setAvailableRange (12, 96);
-        keyboard->setColour (MidiKeyboardComponent::whiteNoteColourId, Colour (0xff141a24));
-        keyboard->setColour (MidiKeyboardComponent::blackNoteColourId, Colour (0xff05070b));
-        keyboard->setColour (MidiKeyboardComponent::keySeparatorLineColourId, Colour (0xff1e2734));
+        keyboard->setColour (MidiKeyboardComponent::whiteNoteColourId, Colour (0xffe9dbe8));
+        keyboard->setColour (MidiKeyboardComponent::blackNoteColourId, Colour (0xff21102f));
+        keyboard->setColour (MidiKeyboardComponent::keySeparatorLineColourId, Colour (0xff513263));
         keyboard->setColour (MidiKeyboardComponent::mouseOverKeyOverlayColourId, accent.withAlpha (0.25f));
         keyboard->setColour (MidiKeyboardComponent::keyDownOverlayColourId, accent.withAlpha (0.75f));
         keyboard->setColour (MidiKeyboardComponent::textLabelColourId, textFaint());
         keyboard->setColour (MidiKeyboardComponent::shadowColourId, Colours::transparentBlack);
         addAndMakeVisible (*keyboard);
-        keyboard->setBounds (64, 562, 754, 72);
+        keyboard->setBounds (64, 562, 700, 72);
 
         //--- mascotte ----------------------------------------------
         mascot = std::make_unique<MascotComponent>();
         mascot->setAccent (accent);
         addAndMakeVisible (*mascot);
-        mascot->setBounds (826, 556, 128, 82);
+        mascot->setBounds (770, 556, 184, 82);
 
         //--- boutons d'onglet couleurs -----------------------------
         for (int i = 0; i < 4; ++i)
@@ -865,7 +838,7 @@ public:
         fxPage->setAccent (accent);
         seqPage->setAccent (accent);
         if (mascot) mascot->setAccent (accent);
-        themeBox.setColour (ComboBox::outlineColourId, accent.withAlpha (0.4f));
+
         qualityBox.setColour (ComboBox::outlineColourId, accent.withAlpha (0.4f));
         repaint();
     }
@@ -882,38 +855,34 @@ public:
 
     void updatePresetLabel()
     {
-        presetLabel.setText ("  " + String (jw::presetName (proc.getCurrentPreset())) + "  ",
-                             dontSendNotification);
-        categoryLabel.setText (String::formatted ("%03d  ·  %s", proc.getCurrentPreset() + 1,
-                                                 jw::presetCategory (proc.getCurrentPreset())),
-                               dontSendNotification);
+        const int index = proc.getCurrentPreset();
+        presetLabel.setText (proc.getCurrentPresetName(), dontSendNotification);
+        categoryLabel.setText (index < 0 ? "INITIAL PATCH" : String::formatted ("%02d / %02d  ·  %s",
+            index + 1, jw::numPresets(), jw::presetCategory(index)), dontSendNotification);
     }
 
     void showPresetMenu()
     {
         PopupMenu menu;
         const int current = proc.getCurrentPreset();
-        for (int bank = 0; bank < 16; ++bank)
+        for (int first = 0; first < jw::numPresets();)
         {
             PopupMenu sub;
-            for (int i = 0; i < 8; ++i)
+            const String category (jw::presetCategory(first));
+            int index = first;
+            while (index < jw::numPresets() && String(jw::presetCategory(index)) == category)
             {
-                const int index = bank * 8 + i;
-                sub.addItem (index + 1, String::formatted ("%03d  %s", index + 1, jw::presetName (index)),
-                             true, index == current);
+                sub.addItem (index + 1, String::formatted ("%02d  %s", index + 1,jw::presetName(index)),
+                             true,index == current);
+                ++index;
             }
-            menu.addSubMenu (String::formatted ("BANK %02d — %s", bank + 1, jw::presetCategory (bank * 8)), sub);
+            menu.addSubMenu(category,sub);
+            first = index;
         }
-
-        menu.showMenuAsync (PopupMenu::Options().withTargetComponent (browseBtn),
-                            [this] (int result)
-                            {
-                                if (result > 0)
-                                {
-                                    proc.loadPreset (result - 1);
-                                    updatePresetLabel();
-                                }
-                            });
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(browseBtn),
+            [safe = Component::SafePointer<Root>(this)] (int result) {
+                if (safe != nullptr && result > 0) { safe->proc.loadPreset(result-1); safe->updatePresetLabel(); }
+            });
     }
 
     void mouseDown (const MouseEvent& e) override
@@ -932,15 +901,9 @@ public:
         g.setGradientFill (glow);
         g.fillAll();
 
-        // grille technique discrète
-        g.setColour (Colour (0xff0e131c).withAlpha (0.9f));
-        for (int x = 0; x < getWidth(); x += 32)
-            g.drawVerticalLine (x, 56.0f, 640.0f);
-        for (int y = 86; y < getHeight(); y += 32)
-            g.drawHorizontalLine (y, 0.0f, (float) getWidth());
 
         // --- bandeau de titre --------------------------------------
-        g.setColour (Colour (0xff070a10));
+        g.setColour (Colour (0xff200b38));
         g.fillRect (0, 0, getWidth(), 56);
 
         // logo
@@ -958,7 +921,7 @@ public:
 
             g.setFont (Font (FontOptions (8.5f).withStyle ("Bold")).withExtraKerningFactor (0.22f));
             g.setColour (textDim());
-            g.drawText ("LEX EDITION   ·   ANALOG BRUTAL BASS ENGINE", 12, 34, 300, 12,
+            g.drawText ("LEX EDITION   ·   BASS SYNTH", 12, 34, 300, 12,
                         Justification::centredLeft);
         }
 
@@ -973,7 +936,7 @@ public:
         // logo mascotte / mono label
         g.setFont (Font (FontOptions (8.0f).withStyle ("Bold")));
         g.setColour (textFaint());
-        g.drawText ("V2.0", 10, 620, 40, 12, Justification::bottomLeft);
+        g.drawText ("BEND   MOD", 6, 632, 52, 8, Justification::centred);
 
         // cadre général
         g.setColour (accent.withAlpha (0.15f));
@@ -985,7 +948,7 @@ public:
         // CPU
         const float cpu = jlimit (0.0f, 1.0f, proc.getCpuLoad() * 100.0f / 100.0f);
         auto cpuArea = Rectangle<int> (816, 18, 62, 8);
-        g.setColour (Colour (0xff1a2130));
+        g.setColour (Colour (0xff3d2053));
         g.fillRoundedRectangle (cpuArea.toFloat(), 2.0f);
         const auto col = cpu > 0.8f ? Colour (0xffff3b53) : (cpu > 0.55f ? Colour (0xffffb200) : accent);
         g.setColour (col.withAlpha (0.3f));
@@ -1005,7 +968,7 @@ public:
 
         // LED MIDI
         const bool midiOn = proc.getActiveVoices() > 0;
-        g.setColour (midiOn ? accent : Colour (0xff232b38));
+        g.setColour (midiOn ? accent : Colour (0xff512c66));
         if (midiOn)
         {
             g.setColour (accent.withAlpha (0.25f));
@@ -1020,7 +983,7 @@ public:
         // section: nom du thème
         g.setColour (textFaint());
         g.setFont (Font (FontOptions (7.5f).withStyle ("Bold")));
-        g.drawText ("THEME", 622, 2, 106, 9, Justification::centredLeft);
+        g.drawText ("MOD WHEEL →", 622, 2, 106, 9, Justification::centredLeft);
         g.drawText ("QUALITY", 734, 2, 78, 9, Justification::centredLeft);
     }
 
@@ -1033,7 +996,7 @@ public:
     {
         // rafraîchissement des indicateurs
         repaint (0, 0, 960, 56);
-        repaint (826, 556, 128, 82);
+        repaint (770, 556, 184, 82);
 
         // v2.1 : la mascotte réagit au JAWBREAKER ET au son réel
         // (avant : JAWBREAKER seul — mascotte figée au CHILL dès que
@@ -1065,13 +1028,26 @@ public:
             updatePresetLabel();
         }
 
+        if (!modWheel.isMouseButtonDown()) modWheel.setValue(proc.uiModWheel.load(), dontSendNotification);
+        if (auto* q=proc.apvts.getRawParameterValue("quality_mode")) qualityBox.setSelectedId((int)q->load()+1,dontSendNotification);
+        String dest;
+        for(int i=0;i<8;++i)
+        {
+            const auto get = [&](int idx) { return proc.apvts.getRawParameterValue(jw::paramTable()[idx].id)->load(); };
+            if ((int)get(jw::P_MOD1_SRC+i*3)==jw::MS_MODWHEEL && std::abs(get(jw::P_MOD1_AMT+i*3))>.001f)
+            {
+                if (dest.isNotEmpty()) { dest="MULTI"; break; }
+                dest=jw::modDestNames()[jlimit(0,19,(int)get(jw::P_MOD1_DST+i*3))];
+            }
+        }
+        wheelRoute.setText(dest.isEmpty() ? "UNASSIGNED" : dest,dontSendNotification);
         // sync molette de pitch : retour au centre
         if (! pitchWheel.isMouseButtonDown())
         {
             if (std::abs (pitchWheel.getValue()) > 0.001)
             {
                 pitchWheel.setValue (0.0, dontSendNotification);
-                proc.engine.bendSemis = 0.0f;
+                proc.pendingPitch.store(0.0f);
             }
         }
     }
@@ -1087,7 +1063,8 @@ private:
 
     TextButton prevBtn, nextBtn, browseBtn, initBtn, panicBtn;
     Label presetLabel, categoryLabel;
-    ComboBox themeBox, qualityBox;
+    ComboBox qualityBox;
+    Label wheelRoute;
     Slider pitchWheel, modWheel;
     std::unique_ptr<MidiKeyboardComponent> keyboard;
     std::unique_ptr<MascotComponent> mascot;
@@ -1132,7 +1109,7 @@ void JawbrqrEditor::paint (Graphics& g)
 void JawbrqrEditor::paintOverChildren (Graphics& g)
 {
     // liseré extérieur
-    g.setColour (Colour (0xff10151e));
+    g.setColour (Colour (0xff30183f));
     g.drawRect (getLocalBounds(), 2);
 }
 

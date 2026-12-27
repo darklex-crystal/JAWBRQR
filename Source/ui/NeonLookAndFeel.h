@@ -1,7 +1,7 @@
 /*
     JAWBRQR — LEX EDITION
     NeonLookAndFeel.h — identité visuelle : noir profond + accents néon.
-    8 thèmes néon sont disponibles (voir NeonTheme).
+    Palette de la mascotte : prune, violet, jaune et lime.
 */
 
 #pragma once
@@ -19,25 +19,16 @@ struct NeonTheme
     juce::Colour accent2;
 };
 
-inline juce::Colour bgDeep()     { return juce::Colour (0xff05060a); }
-inline juce::Colour bgPanel()    { return juce::Colour (0xff0b0e15); }
-inline juce::Colour bgPanel2()   { return juce::Colour (0xff11151f); }
-inline juce::Colour textMain()   { return juce::Colour (0xffdfe6f2); }
-inline juce::Colour textDim()    { return juce::Colour (0xff6c7688); }
-inline juce::Colour textFaint()  { return juce::Colour (0xff39414f); }
+inline juce::Colour bgDeep()     { return juce::Colour (0xff13091d); }
+inline juce::Colour bgPanel()    { return juce::Colour (0xff21102f); }
+inline juce::Colour bgPanel2()   { return juce::Colour (0xff30183f); }
+inline juce::Colour textMain()   { return juce::Colour (0xffffedcf); }
+inline juce::Colour textDim()    { return juce::Colour (0xffc0a8ce); }
+inline juce::Colour textFaint()  { return juce::Colour (0xff997bac); }
 
-inline const std::array<NeonTheme, 8>& themes()
+inline const std::array<NeonTheme, 1>& themes()
 {
-    static const std::array<NeonTheme, 8> t { {
-        { "CYBER CYAN",     juce::Colour (0xff00e5ff), juce::Colour (0xff0a6cff) },
-        { "TOXIC GREEN",    juce::Colour (0xff39ff6a), juce::Colour (0xff00b34a) },
-        { "ULTRAVIOLET",    juce::Colour (0xffb46bff), juce::Colour (0xff6a1bff) },
-        { "BLOOD RED",      juce::Colour (0xffff3b53), juce::Colour (0xffa30016) },
-        { "REACTOR ORANGE", juce::Colour (0xffff8a1f), juce::Colour (0xffd14500) },
-        { "HOT PINK",       juce::Colour (0xffff4fd8), juce::Colour (0xffb0007a) },
-        { "ELECTRIC BLUE",  juce::Colour (0xff4d7cff), juce::Colour (0xff0a2bff) },
-        { "ICE WHITE",      juce::Colour (0xffe8f4ff), juce::Colour (0xff7fa6c9) }
-    } };
+    static const std::array<NeonTheme, 1> t {{ { "JAWBRQR", juce::Colour(0xffffd23e), juce::Colour(0xff6a1bff) } }};
     return t;
 }
 
@@ -46,10 +37,10 @@ inline juce::Colour tabAccent (int tab)
 {
     switch (tab)
     {
-        case 0:  return juce::Colour (0xff00e5ff);   // SYNTH  : cyan néon
+        case 0:  return juce::Colour (0xffffd23e);   // SYNTH  : cyan néon
         case 1:  return juce::Colour (0xffb46bff);   // MOD    : violet néon
         case 2:  return juce::Colour (0xffff8a1f);   // FX     : orange néon
-        default: return juce::Colour (0xff39ff6a);   // ARP/SEQ: vert laser
+        default: return juce::Colour (0xffb6e61e);   // ARP/SEQ: vert laser
     }
 }
 
@@ -77,7 +68,7 @@ public:
         setColour (juce::TooltipWindow::outlineColourId, accent.withAlpha (0.5f));
     }
 
-    juce::Colour accent { 0xff00e5ff };
+    juce::Colour accent { 0xffffd23e };
 
     //--- boutons rotatifs -----------------------------------------
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
@@ -100,14 +91,14 @@ public:
         // corps
         g.setColour (bgPanel2());
         g.fillEllipse (juce::Rectangle<float> (radius * 1.75f, radius * 1.75f).withCentre (centre));
-        g.setColour (juce::Colour (0xff1d2432));
+        g.setColour (juce::Colour (0xff523267));
         g.drawEllipse (juce::Rectangle<float> (radius * 1.75f, radius * 1.75f).withCentre (centre), 1.0f);
 
         // piste
         const float ringR = radius * 0.90f;
         juce::Path track;
         track.addCentredArc (centre.x, centre.y, ringR, ringR, 0.0f, startAngle, endAngle, true);
-        g.setColour (juce::Colour (0xff232b3a));
+        g.setColour (juce::Colour (0xff4f2b69));
         g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         // arc de valeur + lueur
@@ -140,7 +131,7 @@ public:
         {
             auto area = juce::Rectangle<float> ((float) x, (float) y, (float) width, (float) height);
             auto track = area.withSizeKeepingCentre (6.0f, area.getHeight());
-            g.setColour (juce::Colour (0xff1a2130));
+            g.setColour (juce::Colour (0xff3d2053));
             g.fillRoundedRectangle (track, 3.0f);
             g.setColour (accent.withAlpha (0.85f));
             g.fillRoundedRectangle (track.withTop (sliderPos).reduced (1.0f), 2.5f);
@@ -232,7 +223,7 @@ public:
             g.setColour (accent.withAlpha (0.35f));
             g.fillEllipse (led.expanded (2.5f));
         }
-        g.setColour (on ? accent : juce::Colour (0xff2a3341));
+        g.setColour (on ? accent : juce::Colour (0xff512c66));
         g.fillEllipse (led);
 
         g.setFont (juce::Font (juce::FontOptions (10.5f).withStyle ("Bold")));

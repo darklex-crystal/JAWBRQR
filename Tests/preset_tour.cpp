@@ -1,4 +1,4 @@
-// Vérifie les 128 presets hors-ligne : niveau, silence, NaN.
+// Vérifie les factory presets hors-ligne : niveau, silence, NaN.
 // Option --demo : produit une démonstration audio de 12 presets.
 
 #include "../Source/dsp/JawbrqrEngine.h"
@@ -60,7 +60,7 @@ static Stat renderPreset (int index, std::vector<float>* outL, std::vector<float
             if (outL) { outL->push_back (bl[(size_t) i]); outR->push_back (br[(size_t) i]); }
         }
         written += n;
-        if (written == 20000) eng.noteOff (note);   // relâchement en milieu de note
+        if (written >= 20000 && written-n < 20000) eng.noteOff (note);   // relâchement en milieu de note
     }
 
     const float rms = (float) std::sqrt (sum / (double) std::max (1, total));
@@ -76,10 +76,10 @@ int main (int argc, char** argv)
 
     if (! demo)
     {
-        std::printf ("=== VERIFICATION DES 128 PRESETS ===\n\n");
-        for (int i = 0; i < 128; ++i)
+        std::printf ("=== VERIFICATION DES FACTORY PRESETS ===\n\n");
+        for (int i = 0; i < jw::numPresets(); ++i)
         {
-            const int note = (i / 8 == 14) ? 36 : (i / 8 == 0 ? 33 : 36);   // kicks joués plus haut
+            const int note = 36;   // kicks joués plus haut
             const Stat s = renderPreset (i, nullptr, nullptr, 0.9f, note, false);
             globalPeak = std::max (globalPeak, s.peak);
             const char* flag = "";
@@ -96,7 +96,7 @@ int main (int argc, char** argv)
     else
     {
         // Démonstration : 12 presets représentatifs
-        const int tour[12] = { 0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 88, 120 };
+        const int tour[12] = { 0, 1, 2, 4, 5, 8, 9, 10, 12, 14, 16, 18 };
         std::vector<float> L, R;
         const float secPer = 2.4f;
 
@@ -112,5 +112,5 @@ int main (int argc, char** argv)
         writeWav ("/tmp/jawbrqr_demo.wav", L, R, 44100);
         std::printf ("Demo ecrite : /tmp/jawbrqr_demo.wav  (%.1f s)\n", (double) L.size() / 44100.0);
     }
-    return 0;
+    return (silent || nanCount || quiet || globalPeak > 1.0f) ? 1 : 0;
 }

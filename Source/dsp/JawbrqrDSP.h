@@ -63,7 +63,7 @@ struct PolyBlepOsc
     double inc   = 0.0;
     float  lastPw = 0.5f;
 
-    inline void reset (double p = 0.0) noexcept { phase = p; }
+    inline void reset (double p = 0.0) noexcept { phase = p - std::floor(p); triState=0; }
 
     inline void setFreq (double hz, double sr) noexcept
     {
@@ -148,7 +148,7 @@ struct SVF
         const float wd = kTwoPi * cutoffHz;
         const float T  = 1.0f / sr;
         const float wa = (2.0f / T) * std::tan (wd * T * 0.5f);
-        g  = wa * T;
+        g  = wa * T * 0.5f;
         k  = 2.0f - 1.96f * clampf (resonance, 0.0f, 1.0f);
         if (k < 0.06f) k = 0.06f;
         a1 = 1.0f / (1.0f + g * (g + k));
@@ -414,7 +414,7 @@ struct Jawbreaker
             float s = y * drive * 0.22f;
             s = s * k;
             if (s > 1.0f || s < -1.0f)
-                s = 2.0f * std::fmod (s + 1.0f, 2.0f) - 1.0f;              // repli
+                s = 1.0f - std::abs (std::fmod (std::fmod(s + 1.0f, 4.0f) + 4.0f, 4.0f) - 2.0f);              // repli
             s = fastTanh (s * (1.6f + 2.4f * amount));
             s -= 0.12f * amount * fastTanh (s * 4.0f);                     // asymétrie
             y = s;

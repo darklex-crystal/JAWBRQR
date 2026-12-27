@@ -19,15 +19,16 @@ namespace jw
 struct DistortionFx
 {
     float sr = 44100.0f;
-    SVF tone, dcBlock;
-    float dcX = 0.0f, dcY = 0.0f;
+    SVF tone, toneR;
+    float dcX = 0.0f, dcY = 0.0f, dcXR = 0.0f, dcYR = 0.0f;
 
     void prepare (float sampleRate)
     {
         sr = sampleRate;
         tone.set (8000.0f, 0.2f, sr);
-        tone.reset();
-        dcX = dcY = 0.0f;
+        toneR.set (8000.0f,0.2f,sr);
+        tone.reset(); toneR.reset();
+        dcX = dcY = dcXR = dcYR = 0.0f;
     }
 
     inline float shape (float x, float drive, int curve) noexcept
@@ -52,13 +53,15 @@ struct DistortionFx
         if (oversample >= 2) { oL = 0.5f * (oL + shape (oL, drive * 0.5f, curve)); oR = 0.5f * (oR + shape (oR, drive * 0.5f, curve)); }
 
         tone.set (400.0f + toneHz * 15000.0f, 0.2f, sr);
+        toneR.set (400.0f + toneHz * 15000.0f, 0.2f, sr);
         oL = fastTanh (tone.process (oL, 0) * 1.3f);
-        oR = fastTanh (tone.process (oR, 0) * 1.3f);
+        oR = fastTanh (toneR.process (oR, 0) * 1.3f);
 
         dcY = oL - dcX + 0.999f * dcY; dcX = oL;
+        dcYR = oR - dcXR + 0.999f * dcYR; dcXR = oR;
 
-        l = lerpf (inL, oL, mix);
-        r = lerpf (inR, oR, mix);
+        l = lerpf (inL, dcY, mix);
+        r = lerpf (inR, dcYR, mix);
     }
 };
 
@@ -188,7 +191,7 @@ struct PhaserFx
 struct EqFx
 {
     float sr = 44100.0f;
-    SVF lowShelf, mid, highShelf;
+    SVF lowShelf, mid, highShelf, lowRFilter, midRFilter, highRFilter;
 
     void prepare (float sampleRate)
     {
@@ -197,6 +200,7 @@ struct EqFx
         mid.set (650.0f, 0.6f, sr);
         highShelf.set (3500.0f, 0.4f, sr);
         lowShelf.reset(); mid.reset(); highShelf.reset();
+        lowRFilter=lowShelf; midRFilter=mid; highRFilter=highShelf;
     }
 
     inline void process (float& l, float& r, float lowGainDb, float midGainDb, float midFreq, float highGainDb)
@@ -206,16 +210,17 @@ struct EqFx
         const float gh = dbToGain (highGainDb);
 
         mid.set (clampf (midFreq, 60.0f, 9000.0f), 0.7f, sr);
+        midRFilter.set (clampf (midFreq,60.0f,9000.0f),0.7f,sr);
 
         const float lowL = lowShelf.process (l, 0);
-        const float lowR = lowShelf.process (r, 0);
+        const float lowR = lowRFilter.process (r, 0);
         const float midL = mid.process (l, 1);
-        const float midR = mid.process (r, 1);
+        const float midR = midRFilter.process (r, 1);
         const float highL = highShelf.process (l, 2);
-        const float highR = highShelf.process (r, 2);
+        const float highR = highRFilter.process (r, 2);
 
-        l = lowL * gl + midL * gm + highL * gh;
-        r = lowR * gl + midR * gm + highR * gh;
+        l += lowL*(gl-1.0f)+midL*(gm-1.0f)+highL*(gh-1.0f);
+        r += lowR*(gl-1.0f)+midR*(gm-1.0f)+highR*(gh-1.0f);
     }
 };
 

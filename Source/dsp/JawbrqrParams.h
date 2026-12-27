@@ -80,28 +80,28 @@ namespace jw
     X(LFO2_SYNC,    "lfo2_sync",    "LFO 2 SYNC",      0.0f,   1.0f,   1.0f,   1.0f)             \
     X(LFO2_DIV,     "lfo2_div",     "LFO 2 DIV",       0.0f,   8.0f,   3.0f,   1.0f)             \
     X(LFO2_DEPTH,   "lfo2_depth",   "LFO 2 DEPTH",     0.0f,   1.0f,   1.0f,   1.0f)             \
-    X(MOD1_SRC,     "mod1_src",     "MOD 1 SRC",       0.0f,  15.0f,   0.0f,   1.0f)             \
+    X(MOD1_SRC,     "mod1_src",     "MOD 1 SRC",       0.0f,  16.0f,   0.0f,   1.0f)             \
     X(MOD1_DST,     "mod1_dst",     "MOD 1 DST",       0.0f,  19.0f,   2.0f,   1.0f)             \
     X(MOD1_AMT,     "mod1_amt",     "MOD 1 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD2_SRC,     "mod2_src",     "MOD 2 SRC",       0.0f,  15.0f,   1.0f,   1.0f)             \
+    X(MOD2_SRC,     "mod2_src",     "MOD 2 SRC",       0.0f,  16.0f,   1.0f,   1.0f)             \
     X(MOD2_DST,     "mod2_dst",     "MOD 2 DST",       0.0f,  19.0f,   0.0f,   1.0f)             \
     X(MOD2_AMT,     "mod2_amt",     "MOD 2 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD3_SRC,     "mod3_src",     "MOD 3 SRC",       0.0f,  15.0f,   4.0f,   1.0f)             \
+    X(MOD3_SRC,     "mod3_src",     "MOD 3 SRC",       0.0f,  16.0f,   4.0f,   1.0f)             \
     X(MOD3_DST,     "mod3_dst",     "MOD 3 DST",       0.0f,  19.0f,   1.0f,   1.0f)             \
     X(MOD3_AMT,     "mod3_amt",     "MOD 3 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD4_SRC,     "mod4_src",     "MOD 4 SRC",       0.0f,  15.0f,   5.0f,   1.0f)             \
+    X(MOD4_SRC,     "mod4_src",     "MOD 4 SRC",       0.0f,  16.0f,   5.0f,   1.0f)             \
     X(MOD4_DST,     "mod4_dst",     "MOD 4 DST",       0.0f,  19.0f,   3.0f,   1.0f)             \
     X(MOD4_AMT,     "mod4_amt",     "MOD 4 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD5_SRC,     "mod5_src",     "MOD 5 SRC",       0.0f,  15.0f,   0.0f,   1.0f)             \
+    X(MOD5_SRC,     "mod5_src",     "MOD 5 SRC",       0.0f,  16.0f,   0.0f,   1.0f)             \
     X(MOD5_DST,     "mod5_dst",     "MOD 5 DST",       0.0f,  19.0f,   5.0f,   1.0f)             \
     X(MOD5_AMT,     "mod5_amt",     "MOD 5 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD6_SRC,     "mod6_src",     "MOD 6 SRC",       0.0f,  15.0f,   1.0f,   1.0f)             \
+    X(MOD6_SRC,     "mod6_src",     "MOD 6 SRC",       0.0f,  16.0f,   1.0f,   1.0f)             \
     X(MOD6_DST,     "mod6_dst",     "MOD 6 DST",       0.0f,  19.0f,   6.0f,   1.0f)             \
     X(MOD6_AMT,     "mod6_amt",     "MOD 6 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD7_SRC,     "mod7_src",     "MOD 7 SRC",       0.0f,  15.0f,   2.0f,   1.0f)             \
+    X(MOD7_SRC,     "mod7_src",     "MOD 7 SRC",       0.0f,  16.0f,   2.0f,   1.0f)             \
     X(MOD7_DST,     "mod7_dst",     "MOD 7 DST",       0.0f,  19.0f,   4.0f,   1.0f)             \
     X(MOD7_AMT,     "mod7_amt",     "MOD 7 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
-    X(MOD8_SRC,     "mod8_src",     "MOD 8 SRC",       0.0f,  15.0f,   3.0f,   1.0f)             \
+    X(MOD8_SRC,     "mod8_src",     "MOD 8 SRC",       0.0f,  16.0f,   3.0f,   1.0f)             \
     X(MOD8_DST,     "mod8_dst",     "MOD 8 DST",       0.0f,  19.0f,   7.0f,   1.0f)             \
     X(MOD8_AMT,     "mod8_amt",     "MOD 8 AMT",      -1.0f,   1.0f,   0.0f,   1.0f)             \
     X(MACRO1,       "macro1",       "MACRO 1",         0.0f,   1.0f,   0.0f,   1.0f)             \
@@ -233,7 +233,7 @@ inline const char* const* modSourceNames()
 {
     static const char* const n[] = { "LFO 1", "LFO 2", "MOD ENV", "AMP ENV", "VELOCITY", "MOD WHEEL",
                                     "AFTERTOUCH", "PITCH BEND", "KEYTRACK", "RANDOM", "MACRO 1",
-                                    "MACRO 2", "MACRO 3", "MACRO 4", "SEQ ACCENT", "XY Y" };
+                                    "MACRO 2", "MACRO 3", "MACRO 4", "SEQ ACCENT", "XY Y", "XY X" };
     return n;
 }
 
@@ -269,7 +269,7 @@ inline ChoiceList choiceListForParam (int paramIndex) noexcept
         const int slot = (paramIndex - P_MOD1_SRC) / 3;
         const int off  = (paramIndex - P_MOD1_SRC) % 3;
         (void) slot;
-        if (off == 0) return { modSourceNames(), 16 };
+        if (off == 0) return { modSourceNames(), 17 };
         if (off == 1) return { modDestNames(), 20 };
         return { nullptr, 0 };   // AMOUNT : pas un choix
     }

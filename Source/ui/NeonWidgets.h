@@ -129,7 +129,7 @@ private:
 //------------------------------------------------------------------
 // XY PAD
 //------------------------------------------------------------------
-class XyPad : public juce::Component
+class XyPad : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     XyPad (juce::AudioProcessorValueTreeState& state, juce::Colour accent);

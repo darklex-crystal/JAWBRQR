@@ -91,12 +91,13 @@ void JawbrqrProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     lastSampleRate.store (sampleRate);
     engine.prepare (sampleRate, samplesPerBlock);
+    monoScratch.resize (static_cast<size_t>(std::max(64, samplesPerBlock)));
     updateEngineParams();
 }
 
 void JawbrqrProcessor::releaseResources()
 {
-    engine.panic();
+    requestPanic();
 }
 
 bool JawbrqrProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -152,56 +153,63 @@ void JawbrqrProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mid
     }
     if (hostBpm < 20.0f || hostBpm > 300.0f) hostBpm = 120.0f;
 
+    if (pendingPanic.exchange(false)) engine.panic();
+    const float wheel = pendingModWheel.exchange(-1.0f);
+    if (wheel >= 0) { engine.modWheel = wheel; uiModWheel.store(wheel); }
+    const float pitch = pendingPitch.exchange(2.0f);
+    if (pitch <= 1.0f) engine.bendSemis = pitch * engine.params[jw::P_BEND_RANGE];
+
     //--- MIDI -----------------------------------------------------
     // clavier virtuel -> flux MIDI
     keyboardState.processNextMidiBuffer (midi, 0, numSamples, true);
 
+    auto output = getBusBuffer (buffer, false, 0);
+    auto input = getBusBuffer (buffer, true, 0);
+    float* outL = output.getWritePointer(0);
+    float* outR = output.getNumChannels() > 1 ? output.getWritePointer(1) : nullptr;
+    const float* scL = input.getNumChannels() ? input.getReadPointer(0) : nullptr;
+    const float* scR = input.getNumChannels() > 1 ? input.getReadPointer(1) : scL;
+
+    auto renderRange = [&](int start, int end)
+    {
+        // Small control-rate chunks keep LFOs/arp responsive and respect MIDI offsets.
+        for (int off = start; off < end;)
+        {
+            const int n = std::min (64, end-off);
+            float* r = outR ? outR + off : monoScratch.data();
+            engine.process (outL + off, r, n, hostBpm,
+                hostPpq + (double)off * hostBpm / (60.0 * getSampleRate()), hostIsPlaying,
+                scL ? scL + off : nullptr, scR ? scR + off : nullptr);
+            if (!outR)
+                for (int i=0;i<n;++i) outL[off+i] = .5f * (outL[off+i] + r[i]);
+            off += n;
+        }
+    };
+
+    int cursor = 0;
     for (const auto meta : midi)
     {
+        const int pos = jlimit (cursor, numSamples, meta.samplePosition);
+        renderRange (cursor, pos);
+        cursor = pos;
         const auto msg = meta.getMessage();
-        if (msg.isNoteOn())
-            engine.noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
-        else if (msg.isNoteOff())
-            engine.noteOff (msg.getNoteNumber());
+        if (msg.isNoteOn()) engine.noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
+        else if (msg.isNoteOff()) engine.noteOff (msg.getNoteNumber());
         else if (msg.isPitchWheel())
             engine.bendSemis = ((float) msg.getPitchWheelValue() - 8192.0f) / 8192.0f * engine.params[jw::P_BEND_RANGE];
-        else if (msg.isChannelPressure())
-            engine.aftertouch = (float) msg.getChannelPressureValue() / 127.0f;
-        else if (msg.isAftertouch())
-            engine.aftertouch = (float) msg.getAfterTouchValue() / 127.0f;
-        else if (msg.isAllNotesOff() || msg.isAllSoundOff())
-            engine.allNotesOff();
+        else if (msg.isChannelPressure()) engine.aftertouch = (float) msg.getChannelPressureValue() / 127.0f;
+        else if (msg.isAftertouch()) engine.aftertouch = (float) msg.getAfterTouchValue() / 127.0f;
+        else if (msg.isAllSoundOff()) engine.panic();
+        else if (msg.isAllNotesOff()) engine.allNotesOff();
         else if (msg.isController())
         {
             const int cc = msg.getControllerNumber();
-            if (cc == 1)  engine.modWheel = (float) msg.getControllerValue() / 127.0f;
-            if (cc == 64 && msg.getControllerValue() < 64) {}
+            if (cc == 1) { engine.modWheel = (float) msg.getControllerValue() / 127.0f; uiModWheel.store(engine.modWheel); }
+            if (cc == 64) engine.setSustain (msg.getControllerValue() >= 64);
             if (cc == 123) engine.allNotesOff();
         }
     }
-
-    //--- audio ----------------------------------------------------
-    float* outL = buffer.getWritePointer (0);
-    float* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : outL;
-
-    const float* scL = nullptr;
-    const float* scR = nullptr;
-    if (getTotalNumInputChannels() > 0 && buffer.getNumChannels() >= 2)
-    {
-        // bus d'entrée = sidechain externe (facultatif)
-        scL = buffer.getReadPointer (0);
-        scR = buffer.getReadPointer (1);
-        if (buffer.getMagnitude (0, numSamples) > 1.0e-6f)
-        {
-            // copie de sécurité : le sidechain ne doit pas être réinjecté dans la sortie
-        }
-        else { scL = nullptr; scR = nullptr; }
-    }
-
-    engine.process (outL, outR, numSamples, hostBpm, hostPpq, hostIsPlaying, scL, scR);
-
-    if (buffer.getNumChannels() > 1 && outR == outL)
-        buffer.copyFrom (1, 0, buffer, 0, 0, numSamples);
+    renderRange(cursor, numSamples);
 
     //--- mesures ---------------------------------------------------
     meterPeak.store (std::max (engine.peakL, engine.peakR));
@@ -394,22 +402,23 @@ void JawbrqrProcessor::loadPreset (int index)
             param->setValueNotifyingHost (value01);
         }
     }
-    engine.panic();
+    requestPanic();
 }
 
 void JawbrqrProcessor::loadInitPreset()
 {
+    currentPreset = -1;
     jw::Params p;
     jw::applyInitPreset (p);
     for (int i = 0; i < jw::numParams(); ++i)
         if (auto* param = apvts.getParameter (jw::paramTable()[i].id))
             param->setValueNotifyingHost (param->convertTo0to1 (p[i]));
-    engine.panic();
+    requestPanic();
 }
 
 String JawbrqrProcessor::getCurrentPresetName() const
 {
-    return String (jw::presetName (currentPreset));
+    return currentPreset < 0 ? String("INIT") : String (jw::presetName (currentPreset));
 }
 
 void JawbrqrProcessor::nextPreset (int delta)
@@ -462,6 +471,7 @@ void JawbrqrProcessor::getStateInformation (MemoryBlock& destData)
         }
         seqTree.addChild (pat, -1, nullptr);
     }
+    if (auto old = state.getChildWithName("SEQUENCER"); old.isValid()) state.removeChild(old,nullptr);
     state.addChild (seqTree, -1, nullptr);
     state.setProperty ("presetIndex", currentPreset, nullptr);
 
@@ -505,6 +515,8 @@ void JawbrqrProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
 
     currentPreset = (int) state.getProperty ("presetIndex", 0);
+    if (currentPreset < -1 || currentPreset >= jw::numPresets()) currentPreset = -1;
+    requestPanic();
     apvts.replaceState (state);
 }
 
@@ -533,11 +545,11 @@ void JawbrqrProcessor::createAudioFileForTest (const File& file)
     buffer.clear();
 
     jw::Engine local;
-    local.params = engine.params;
-    local.patterns[0] = engine.patterns[0];
+    for (int i=0;i<jw::numParams();++i) if (auto* v=apvts.getRawParameterValue(jw::paramTable()[i].id)) local.params[i]=v->load();
     local.prepare (sr, 512);
+    local.patterns[0] = engine.patterns[0];
     local.noteOn (36, 1.0f);
-    local.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, 120.0f, 0.0, false, nullptr, nullptr);
+    for (int off=0;off<numSamples;off+=64) local.process (buffer.getWritePointer(0,off),buffer.getWritePointer(1,off),std::min(64,numSamples-off),120.0f,0.0,false,nullptr,nullptr);
 
     WavAudioFormat wav;
     file.deleteFile();

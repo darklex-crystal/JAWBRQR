@@ -311,7 +311,7 @@ void NeonTabBar::setActiveTab (int index)
 void NeonTabBar::paint (Graphics& g)
 {
     auto area = getLocalBounds();
-    g.setColour (Colour (0xff080a10));
+    g.setColour (Colour (0xff1a0c26));
     g.fillRect (area);
 
     // soulignement de l'onglet actif avec la couleur de l'onglet
@@ -359,7 +359,7 @@ void XyPad::paint (Graphics& g)
 {
     auto area = getLocalBounds().toFloat().reduced (6.0f);
 
-    g.setColour (Colour (0xff080b11));
+    g.setColour (Colour (0xff170b22));
     g.fillRoundedRectangle (area, 5.0f);
 
     // grille
@@ -538,7 +538,7 @@ void StepGrid::paint (Graphics& g)
         const bool beat = (index % 4) == 0;
 
         g.setColour (st.on ? accentColour.withAlpha (0.20f + st.vel * 0.35f)
-                           : Colour (0xff10141c));
+                           : Colour (0xff2e193e));
         g.fillRoundedRectangle (inner.toFloat(), 2.5f);
 
         if (st.on)
@@ -559,7 +559,7 @@ void StepGrid::paint (Graphics& g)
         }
         else
         {
-            g.setColour (Colour (0xff1b2230));
+            g.setColour (Colour (0xff503064));
             g.drawRoundedRectangle (inner.toFloat(), 2.5f, 1.0f);
         }
 
@@ -609,7 +609,7 @@ void SpectrumView::timerCallback()
 void SpectrumView::paint (Graphics& g)
 {
     auto area = getLocalBounds().toFloat();
-    g.setColour (Colour (0xff070a0f));
+    g.setColour (Colour (0xff190c24));
     g.fillRoundedRectangle (area, 4.0f);
     g.setColour (accent.withAlpha (0.25f));
     g.drawRoundedRectangle (area, 4.0f, 1.0f);

@@ -24,7 +24,7 @@ enum ModSrc
 {
     MS_LFO1 = 0, MS_LFO2, MS_MODENV, MS_AMPENV, MS_VELOCITY, MS_MODWHEEL,
     MS_AFTERTOUCH, MS_PITCHBEND, MS_KEYTRACK, MS_RANDOM, MS_MACRO1,
-    MS_MACRO2, MS_MACRO3, MS_MACRO4, MS_ACCENT, MS_XYY
+    MS_MACRO2, MS_MACRO3, MS_MACRO4, MS_ACCENT, MS_XYY, MS_XYX, MS_COUNT
 };
 
 // Valeurs globales calculées une fois par bloc
@@ -52,13 +52,12 @@ struct Voice
     PolyBlepOsc osc[3][kMaxUnison];
     PolyBlepOsc subOsc[kMaxUnison];
     Adsr amp, fenv, menv;
-    SVF  fltA[2], fltB[2];
+    SVF  fltA[2], fltB[2], fltA2[2], fltB2[2];
     Rng  rng;
     float punchEnv = 0.0f, punchPhase = 0.0f;
     float noiseL = 0.0f, noiseR = 0.0f, noiseState = 0.0f;
     int   uniCount = 1;
-    float detuneRatio[kMaxUnison] {};
-    float panGain[kMaxUnison][2] {};
+
     float lastOutL = 0.0f, lastOutR = 0.0f;
 
     void prepare (float sr)
@@ -75,6 +74,14 @@ struct Voice
         for (int u = 0; u < kMaxUnison; ++u) subOsc[u].reset (0.0);
     }
 
+    void configureEnvelopes (const Params& p)
+    {
+        auto set = [&p](Adsr& env, int i) {
+            env.a = p[i]; env.d = p[i+1]; env.s = p[i+2]; env.r = p[i+3];
+        };
+        set (amp, P_AMP_A); set (fenv, P_FENV_A); set (menv, P_MENV_A);
+    }
+
     void start (int midiNote, float vel, int uni, float uniDetune, float spread, bool legato, float glideSec, float sr)
     {
         const bool wasActive = active && amp.isActive();
@@ -86,10 +93,10 @@ struct Voice
         {
             freq = targetFreq;
             amp.hardReset(); fenv.hardReset(); menv.hardReset();
-            for (int c = 0; c < 2; ++c) { fltA[c].reset(); fltB[c].reset(); }
-            punchPhase = 0.0f;
+            for (int c = 0; c < 2; ++c) { fltA[c].reset(); fltB[c].reset(); fltA2[c].reset(); fltB2[c].reset(); }
+            resetOsc();
         }
-        else if (! legato)
+        else if (glideSec <= 0.0005f)
         {
             // v2.1 : avant, freq restait inchangée dans tous les cas (le
             // paramètre GLIDE LEGATO ne servait à rien). Sans legato on
@@ -101,20 +108,12 @@ struct Voice
         glideCoef = (glideSec <= 0.0005f) ? 1.0f
                                           : 1.0f - std::exp (-1.0f / (glideSec * sr));
 
-        amp.noteOn(); fenv.noteOn(); menv.noteOn();
+        if (!legato || !wasActive) { amp.noteOn(); fenv.noteOn(); menv.noteOn(); punchPhase = 0.0f; }
         active = true;
         punchEnv = 1.0f;
 
         uniCount = std::max (1, std::min (uni, kMaxUnison));
-        for (int u = 0; u < uniCount; ++u)
-        {
-            float spreadPos = (uniCount > 1) ? ((float) u / (float) (uniCount - 1) - 0.5f) : 0.0f;
-            detuneRatio[u] = std::pow (2.0f, (spreadPos * 2.0f * uniDetune * 50.0f) / 1200.0f);
-            const float pan = clampf (spreadPos * 2.0f * spread, -1.0f, 1.0f);
-            const float ang = (pan + 1.0f) * 0.25f * kPi;
-            panGain[u][0] = std::cos (ang);
-            panGain[u][1] = std::sin (ang);
-        }
+        (void) uniDetune; (void) spread;
     }
 
     void release()
@@ -139,8 +138,7 @@ struct Voice
         if (isFinished()) { active = false; outL = outR = 0.0f; return; }
 
         //--- pitch -----------------------------------------------------
-        const float pitchSemis = bendSemis + w.pitchSemis
-                               + p[P_PITCH_ENV] * mEnv * 0.0f; // pitch env appliquée ci-dessous
+        const float pitchSemis = bendSemis + w.pitchSemis;
         const double baseFreq = freq * std::pow (2.0, (double) pitchSemis / 12.0)
                                      * std::pow (2.0, (double) (p[P_PITCH_ENV] * mEnv) / 12.0);
 
@@ -177,7 +175,8 @@ struct Voice
 
         for (int u = 0; u < uniCount; ++u)
         {
-            const float uFreq = (float) (baseFreq * (double) detuneRatio[u]);
+            const float spreadPos = uniCount > 1 ? (float)u / (uniCount - 1) - 0.5f : 0.0f;
+            const float uFreq = (float) baseFreq * std::pow (2.0f, spreadPos * w.uniDetune / 12.0f);
 
             float phMod = 0.0f;
             if (fmAmt > 0.001f)
@@ -209,7 +208,7 @@ struct Voice
                     case W_PULSE: v = osc_.pulse (pw);     break;
                     case W_TRI:   v = osc_.tri();          break;
                     case W_SINE:  v = osc_.sine();         break;
-                    case W_NOISE: v = rng.bi();            break;
+                    case W_NOISE: v = rng.bi(); osc_.phase += osc_.inc; if(osc_.phase>=1.0) osc_.phase-=1.0; break;
                     default:      v = osc_.saw();          break;
                 }
                 if (o == 0) o1 = v; else if (o == 1) o2 = v; else o3 = v;
@@ -238,8 +237,9 @@ struct Voice
                     + subV * w.subLevel
                     + noiseState * noiseAmt;
 
-            sumL += s * panGain[u][0];
-            sumR += s * panGain[u][1];
+            const float angle=(clampf(spreadPos*2*p[P_UNI_SPREAD],-1,1)+1)*.25f*kPi;
+            sumL += s * std::cos(angle);
+            sumR += s * std::sin(angle);
         }
 
         const float uniNorm = 1.0f / std::sqrt ((float) uniCount);
@@ -248,38 +248,22 @@ struct Voice
         //--- filtres ----------------------------------------------------
         auto filterChannel = [&] (float in, int c) -> float
         {
-            float a = 0.0f, b = 0.0f;
-            auto applyFilter = [&] (SVF& f, int type) -> float
+            float a = 0.0f;
+            auto applyFilter = [&] (SVF& f, SVF& f2, int type, float input, float cutoff, float res, float drive) -> float
             {
-                float v = f.process (in, type >= 4 ? 1 : (type == 3 ? 2 : (type == 2 ? 1 : 0)));
-                if (type == 0) v = f.process (in, 0); // LP24 : deux intégrations
-                if (type == 5) v = in + v * 0.8f;     // PEAK
-                return v;
+                const int svfType = type <= 1 ? 0 : type - 1;
+                float v = f.process (input, svfType);
+                if (type == 0) { f2.set (cutoff, res, sr); v = f2.process (v, 0); }
+                return drive > 0.0001f ? fastTanh (v * (1.0f + drive * 2.0f)) / (1.0f + drive) : v;
             };
+            auto A = [&](float x) { return applyFilter (fltA[c], fltA2[c], fltAType, x, cutA, resA, driveA); };
+            auto B = [&](float x) { return applyFilter (fltB[c], fltB2[c], fltBType, x, cutB, resB, driveB); };
+            const float mix = p[P_FLTB_MIX];
+            if (routing == 2) return A (lerpf (in, B(in), mix));
+            a = A(in);
+            if (routing == 1) return lerpf (a, B(in), mix * 0.5f);
+            return lerpf (a, B(a), mix);
 
-            if (routing == 2) // SERIAL : B puis A
-            {
-                a = applyFilter (fltB[c], fltBType);
-                a = fastTanh (a * (1.0f + driveB * 2.0f)) / (1.0f + driveB);
-                a = applyFilter (fltA[c], fltAType);
-                a = fastTanh (a * (1.0f + driveA * 2.0f)) / (1.0f + driveA);
-                return a;
-            }
-
-            a = applyFilter (fltA[c], fltAType);
-            a = fastTanh (a * (1.0f + driveA * 2.0f)) / (1.0f + driveA);
-
-            if (routing == 1) // PARALLEL
-            {
-                b = applyFilter (fltB[c], fltBType);
-                b = fastTanh (b * (1.0f + driveB * 2.0f)) / (1.0f + driveB);
-                return a + b * p[P_FLTB_MIX];
-            }
-
-            // CLASSIC : A puis B
-            b = applyFilter (fltB[c], fltBType);
-            b = fastTanh (b * (1.0f + driveB * 2.0f)) / (1.0f + driveB);
-            return lerpf (a, b, p[P_FLTB_MIX]);
         };
 
         float l = filterChannel (sumL, 0);
@@ -300,7 +284,8 @@ struct Voice
         }
 
         //--- VCA --------------------------------------------------------
-        const float vca = ampEnv * velocity * (0.6f + 0.4f * aftertouch);
+        (void) aftertouch;
+        const float vca = ampEnv * velocity;
         l *= vca; r *= vca;
 
         lastOutL = l; lastOutR = r;
@@ -318,7 +303,7 @@ struct Engine
 
     Voice voices[kMaxVoices];
     Lfo   lfo1, lfo2;
-    Jawbreaker jaw;
+    Jawbreaker jaw, jawR;
     DistortionFx dist;
     BitcrusherFx bit;
     ChorusFx chorus;
@@ -335,17 +320,27 @@ struct Engine
     // ARP / SEQ
     Pattern patterns[kNumPatterns];
     int  currentPattern = 0;
-    bool seqFreeze = false;
     float stepPhase = 0.0f;
     int   stepIndex = 0;
     bool  stepGateOpen = false;
     float stepGateTime = 0.0f;
+    int ratchetsLeft = 0, ratchetNote = 0;
+    float ratchetVelocity = 0, ratchetInterval = 0, ratchetCountdown = 0, ratchetGate = 0;
     double lastStepBeats = 0.0;
     bool  hostSynced = false;
 
     float heldNotes[16] {};
     float heldVels[16] {};
+    int heldOwners[16] {};
     int   numHeld = 0;
+    bool sustain = false;
+    bool sustainedOff[128] {};
+    void setSustain(bool pressed)
+    {
+        sustain=pressed;
+        if (!pressed) for (int n=0;n<128;++n)
+            if (sustainedOff[n]) { sustainedOff[n]=false; noteOff(n); }
+    }
     int   arpCursor = 0;
     int   arpDirection = 1;
     float currentRoot = 60.0f;
@@ -373,14 +368,14 @@ struct Engine
     bool  sleeping = false;
 
     float modOffset[MD_COUNT] {};
-    float globalModValue[16] {};
+    float globalModValue[MS_COUNT] {};
 
     void prepare (double sampleRate, int /*maxBlock*/)
     {
         sr = (float) sampleRate;
         for (int i = 0; i < kMaxVoices; ++i) voices[i].prepare (sr);
         lfo1.setSampleRate (sr); lfo2.setSampleRate (sr);
-        jaw.setSampleRate (sr);
+        jaw.setSampleRate (sr); jawR.setSampleRate (sr);
         dist.prepare (sr); chorus.prepare (sr); phaser.prepare (sr); eq.prepare (sr);
         comp.prepare (sr); delay.prepare (sr); reverb.prepare (sr); limiter.prepare (sr);
         subProt.prepare (sr); sc.prepare (sr);
@@ -392,10 +387,10 @@ struct Engine
     void reset()
     {
         for (int i = 0; i < kMaxVoices; ++i) { voices[i].active = false; voices[i].amp.hardReset(); }
-        lfo1.reset(); lfo2.reset(); jaw.reset(); delay.prepare (sr); reverb.prepare (sr);
+        lfo1.reset(); lfo2.reset(); jaw.reset(); jawR.reset(); delay.prepare (sr); reverb.prepare (sr);
         comp.prepare (sr); limiter.prepare (sr); subProt.reset(); bit.reset();
-        numHeld = 0; stepIndex = 0; stepPhase = 0.0f; silentSamples = 0; sleeping = false;
-        stepGateOpen = false;
+        numHeld = 0; stepIndex = -1000000; stepPhase = 0.0f; silentSamples = 0; sleeping = false;
+        stepGateOpen = false; ratchetsLeft = 0;
     }
 
     void initDefaultPatterns()
@@ -457,7 +452,7 @@ struct Engine
         const int mode = params.i (P_VOICE_MODE);
         const int maxVoices = std::min (qualityLimitVoices(), (int) params[P_POLY]);
         const int uni = std::min (qualityLimitUnison(), (int) params[P_UNISON]);
-        const float glide = params[P_GLIDE];
+        const float glide = clampf (params[P_GLIDE] + modOffset[MD_GLIDE], 0.0f, 2.0f);
         currentRoot = (float) note;
         lastTriggeredNote = note;
 
@@ -465,8 +460,9 @@ struct Engine
         {
             Voice& v = voices[0];
             // v2.1 : le glide legato respecte maintenant GLIDE LEGATO
-            const bool useLegato = legato && params[P_GLIDE_LEGATO] > 0.5f;
-            v.start (note, vel, uni, params[P_UNI_DETUNE], params[P_UNI_SPREAD], useLegato, glide, sr);
+            const bool useLegato = legato && mode == 1;
+            v.configureEnvelopes (params);
+            v.start (note, vel, uni, params[P_UNI_DETUNE], params[P_UNI_SPREAD], useLegato, (params[P_GLIDE_LEGATO] < 0.5f || legato) ? glide : 0.0f, sr);
             for (int i = 1; i < kMaxVoices; ++i) { voices[i].active = false; voices[i].amp.hardReset(); }
             return;
         }
@@ -485,11 +481,13 @@ struct Engine
             }
         }
         if (idx < 0) idx = 0;
+        voices[idx].configureEnvelopes (params);
         voices[idx].start (note, vel, uni, params[P_UNI_DETUNE], params[P_UNI_SPREAD], legato, glide, sr);
     }
 
     void noteOn (int note, float vel)
     {
+        if (note >= 0 && note < 128) sustainedOff[note] = false;
         const int mode = params.i (P_VOICE_MODE);
         const bool anyHeld = numHeld > 0;
 
@@ -520,35 +518,45 @@ struct Engine
 
         for (int c = 0; c < chordCount; ++c)
         {
-            if (numHeld < 16)
+            bool exists=false;
+            for(int h=0;h<numHeld;++h) if(heldOwners[h]==note && (int)heldNotes[h]==chordNotes[c]) exists=true;
+            if (!exists && numHeld < 16)
             {
                 heldNotes[numHeld] = (float) chordNotes[c];
-                heldVels[numHeld] = vel;
+                heldVels[numHeld] = vel; heldOwners[numHeld] = note;
                 ++numHeld;
             }
         }
 
-        if (params.i (P_ARP_MODE) == 0) // pas d'arpégiateur : jeu direct
-            triggerNote (note, vel, anyHeld && mode == 1);
+        if (params.i (P_ARP_MODE) == 0)
+        {
+            if (mode == 2) for (int c = 0; c < chordCount; ++c) triggerNote (chordNotes[c], vel);
+            else triggerNote (note, vel, anyHeld);
+        }
         // sinon : l'ARP/SEQ déclenchera les notes
 
-        sc.trigger();
+        if (params.i(P_SC_MODE) == 1) sc.trigger();
         accentValue = 1.0f;
     }
 
     void noteOff (int note)
     {
+        if (sustain && note >= 0 && note < 128) { sustainedOff[note]=true; return; }
+        if (params.i (P_ARP_MODE) != 0 && params[P_ARP_LATCH] > 0.5f) return;
         for (int i = 0; i < numHeld; ++i)
         {
-            if ((int) heldNotes[i] == note)
+            if (heldOwners[i] == note)
             {
-                for (int j = i; j < numHeld - 1; ++j) { heldNotes[j] = heldNotes[j + 1]; heldVels[j] = heldVels[j + 1]; }
+                const int releasedNote = (int) heldNotes[i];
+                for (int j = i; j < numHeld - 1; ++j) { heldNotes[j] = heldNotes[j + 1]; heldVels[j] = heldVels[j + 1]; heldOwners[j] = heldOwners[j + 1]; }
+                if (params.i (P_ARP_MODE) == 0 && params.i (P_VOICE_MODE) == 2)
+                    for (auto& v : voices) if (v.active && v.note == releasedNote) v.release();
                 --numHeld;
                 --i;
             }
         }
 
-        if (params[P_ARP_LATCH] > 0.5f) return;
+
 
         // v2.1 : en mode SEQ/HYBRID avec transport (hôte ou SEQ PLAY),
         // relâcher la dernière touche ne coupe plus le séquenceur :
@@ -565,6 +573,7 @@ struct Engine
             if (params.i (P_VOICE_MODE) != 2)
             {
                 if (numHeld == 0) voices[0].release();
+                else if (voices[0].note == note) triggerNote ((int) heldNotes[numHeld-1], heldVels[numHeld-1], true);
             }
             else
             {
@@ -581,21 +590,21 @@ struct Engine
 
     void allNotesOff()
     {
-        numHeld = 0;
+        numHeld = 0; sustain=false; std::fill_n(sustainedOff,128,false);
         for (int i = 0; i < kMaxVoices; ++i)
         {
             if (voices[i].active) voices[i].release();
         }
-        stepGateOpen = false;
+        stepGateOpen = false; ratchetsLeft = 0;
     }
 
     void panic()
     {
-        numHeld = 0;
+        numHeld = 0; sustain=false; std::fill_n(sustainedOff,128,false);
         for (int i = 0; i < kMaxVoices; ++i) { voices[i].active = false; voices[i].amp.hardReset(); }
-        jaw.reset(); delay.prepare (sr); reverb.prepare (sr); chorus.prepare (sr); phaser.prepare (sr);
+        jaw.reset(); jawR.reset(); delay.prepare (sr); reverb.prepare (sr); chorus.prepare (sr); phaser.prepare (sr);
         eq.prepare (sr); comp.prepare (sr); limiter.prepare (sr); bit.reset(); subProt.reset();
-        stepGateOpen = false;
+        stepGateOpen = false; ratchetsLeft = 0; stepIndex = -1000000; internalBeats = 0; arpCursor = 0; lastHostPpq = -1.0; playheadStep=-1;
     }
 
     //--------------------------------------------------------------
@@ -619,7 +628,8 @@ struct Engine
         const int q = params.i (P_QUALITY_MODE);
 
         // LFO
-        const float r1 = params[P_LFO1_SYNC] > 0.5f ? lfoRateFromDiv (params.i (P_LFO1_DIV), bpm) : params[P_LFO1_RATE];
+        const float r1base = params[P_LFO1_SYNC] > 0.5f ? lfoRateFromDiv (params.i (P_LFO1_DIV), bpm) : params[P_LFO1_RATE];
+        const float r1 = clampf (r1base * std::pow (2.0f, modOffset[MD_LFO1RATE] * 4.0f), 0.01f, 40.0f);
         const float r2 = params[P_LFO2_SYNC] > 0.5f ? lfoRateFromDiv (params.i (P_LFO2_DIV), bpm) : params[P_LFO2_RATE];
         lfo1.rateHz = r1; lfo2.rateHz = r2;
         lfo1.incScale = (float) blockSizeHint;
@@ -632,14 +642,22 @@ struct Engine
         globalModValue[MS_LFO2]       = l2;
         globalModValue[MS_MODWHEEL]   = modWheel;
         globalModValue[MS_AFTERTOUCH] = aftertouch;
-        globalModValue[MS_PITCHBEND]  = bendSemis / 2.0f;
+        globalModValue[MS_PITCHBEND]  = clampf (bendSemis / params[P_BEND_RANGE], -1.0f, 1.0f);
         globalModValue[MS_RANDOM]     = rng.bi();
         globalModValue[MS_MACRO1]     = params[P_MACRO1];
         globalModValue[MS_MACRO2]     = params[P_MACRO2];
         globalModValue[MS_MACRO3]     = params[P_MACRO3];
         globalModValue[MS_MACRO4]     = params[P_MACRO4];
         globalModValue[MS_ACCENT]     = accentValue;
-        globalModValue[MS_XYY]        = params[P_XY_Y];
+        globalModValue[MS_XYY]        = params[P_XY_Y] * 2.0f - 1.0f;
+        globalModValue[MS_XYX]        = params[P_XY_X] * 2.0f - 1.0f;
+        const Voice* focus = nullptr;
+        for (const auto& voice : voices)
+            if (voice.active && (!focus || voice.note == lastTriggeredNote)) focus = &voice;
+        globalModValue[MS_MODENV] = focus ? focus->menv.level : 0.0f;
+        globalModValue[MS_AMPENV] = focus ? focus->amp.level : 0.0f;
+        globalModValue[MS_VELOCITY] = focus ? focus->velocity : 0.0f;
+        globalModValue[MS_KEYTRACK] = focus ? clampf ((focus->note - 60.0f) / 60.0f, -1.0f, 1.0f) : 0.0f;
         accentValue *= 0.9992f;
 
         // Base
@@ -653,7 +671,7 @@ struct Engine
             const float amt = params[P_MOD1_AMT + s * 3];
             if (std::fabs (amt) < 0.0005f) continue;
             if (dst < 0 || dst >= MD_COUNT) continue;
-            const float srcVal = globalModValue[std::max (0, std::min (15, src))];
+            const float srcVal = globalModValue[std::max (0, std::min ((int) MS_COUNT - 1, src))];
             modOffset[dst] += srcVal * amt;
         }
 
@@ -684,7 +702,7 @@ struct Engine
         work.volume      = clampf (1.0f + modOffset[MD_VOLUME], 0.0f, 2.0f);
         work.lfo1Rate    = r1;
 
-        const float volDb = params[P_OUT_VOLUME] * (1.0f + modOffset[MD_VOLUME]);
+        const float volDb = params[P_OUT_VOLUME];
         work.volume *= dbToGain (volDb);
 
         (void) q;
@@ -693,10 +711,6 @@ struct Engine
     //--------------------------------------------------------------
     // ARP / SEQ
     //--------------------------------------------------------------
-    void setHostTransport (bool playing, double ppqPosition, float bpm)
-    {
-        (void) playing; (void) ppqPosition; (void) bpm;
-    }
 
     // Le SEQ peut-il tourner sans note tenue ?
     bool seqCanRunWithoutHeld (double ppq, bool hostPlaying) const
@@ -714,7 +728,7 @@ struct Engine
 
         if (mode == 0)
         {
-            playheadStep = -1;
+            playheadStep = -1; ratchetsLeft = 0;
             stepPhase = 0.0f;
             return;
         }
@@ -727,13 +741,13 @@ struct Engine
             // sans note tenue en permanence, le séquenceur ne jouait jamais.)
             for (int i = 0; i < kMaxVoices; ++i)
                 if (voices[i].active && stepGateOpen) voices[i].release();
-            stepGateOpen = false;
-            playheadStep = -1;
+            stepGateOpen = false; ratchetsLeft = 0;
+            playheadStep = -1; ratchetsLeft = 0;
             stepPhase = 0.0f;
+            stepIndex = -1000000; internalBeats = 0.0;
             lastHostPpq = ppq;
             return;
         }
-        if (seqFreeze) return;
 
         const int rateDiv = params.i (P_ARP_RATE);
         const float stepBeats = kDivBeats[std::max (0, std::min (9, rateDiv))];
@@ -807,24 +821,36 @@ struct Engine
 
                 // Ratchet : redéclenchement franc au même pas (avant, les
                 // ratchets se succédaient dans le même bloc avant rendu).
-                const int ratchets = std::max (1, std::min (4, st.ratchet));
-                for (int r = 0; r < ratchets; ++r)
-                    triggerNote ((int) std::lround (note), vel, st.slide || r > 0);
+                const int ratchets = mode == 1 ? 1 : std::max (1, std::min (4, st.ratchet));
+                ratchetsLeft = ratchets - 1; ratchetNote = (int)std::lround(note);
+                ratchetVelocity = vel; ratchetInterval = stepBeats / ratchets; ratchetCountdown = ratchetInterval;
+                triggerNote (ratchetNote, vel, st.slide);
 
                 stepGateOpen = true;
                 // Gate en beats dans le pas (borné, jamais > 110 % du pas)
                 const float gateBeats = stepBeats * clampf (params[P_ARP_GATE] * (0.5f + 0.5f * st.gate), 0.05f, 1.1f);
-                stepGateTime = gateBeats;
-                if (st.accent) { accentValue = 1.0f; sc.trigger(); }
+                ratchetGate = gateBeats / ratchets; stepGateTime = ratchetGate;
+                if (st.accent) { accentValue = 1.0f; if (params.i(P_SC_MODE) == 1) sc.trigger(); }
             }
             else
             {
                 for (int i = 0; i < kMaxVoices; ++i)
                     if (voices[i].active) voices[i].release();
-                stepGateOpen = false;
+                stepGateOpen = false; ratchetsLeft = 0;
             }
         }
 
+        if (ratchetsLeft > 0)
+        {
+            ratchetCountdown -= (float)blockSizeHint * (bpm/60.0f) / sr;
+            if (ratchetCountdown <= 0)
+            {
+                for (auto& v: voices) if(v.active) v.release();
+                triggerNote(ratchetNote, ratchetVelocity, false);
+                --ratchetsLeft; ratchetCountdown += ratchetInterval;
+                stepGateOpen = true; stepGateTime = ratchetGate;
+            }
+        }
         if (stepGateOpen)
         {
             // v2.1 : décrément par BLOC (avant : valeur d'1 échantillon,
@@ -875,6 +901,7 @@ struct Engine
         blockSizeHint = numSamples;
         updateModulation (bpm, (float) numSamples / sr);
         advanceSequencer (ppq, bpm, hostPlaying);
+        for (auto& v : voices) if (v.active) v.configureEnvelopes (params);
 
         const int os = oversampleFactor();
         const bool fxEnabled = params[P_BYPASS_FX] < 0.5f;
@@ -898,15 +925,15 @@ struct Engine
             mixL *= 0.32f; mixR *= 0.32f;
 
             //--- JAWBREAKER -------------------------------------------
-            if (work.jawAmount > 0.001f)
+            if (fxEnabled && work.jawAmount > 0.001f && work.jawMix > 0.001f)
             {
-                mixL = jaw.process (mixL, work.jawAmount, work.jawFold, work.jawTone, work.jawFb, os);
-                mixR = jaw.process (mixR, work.jawAmount, work.jawFold, work.jawTone, work.jawFb, os);
+                mixL = lerpf (mixL, jaw.process (mixL, work.jawAmount, work.jawFold, work.jawTone, work.jawFb, os), work.jawMix);
+                mixR = lerpf (mixR, jawR.process (mixR, work.jawAmount, work.jawFold, work.jawTone, work.jawFb, os), work.jawMix);
             }
 
             //--- SIDECHAIN --------------------------------------------
             const int scMode = params.i (P_SC_MODE);
-            if (scMode != 0)
+            if (fxEnabled && scMode != 0)
             {
                 float scTarget = 0.0f;
                 if (scMode == 2 && scL != nullptr && scR != nullptr)
@@ -968,7 +995,7 @@ struct Engine
 
             //--- MASTER -----------------------------------------------
             // limiteur de sécurité toujours actif (aucun paramètre utilisateur)
-            limiter.process (mixL, mixR, -0.4f, 60.0f);
+
 
             const float pan = work.pan;
             const float gl = (pan <= 0.0f) ? 1.0f : 1.0f - pan;
@@ -976,6 +1003,7 @@ struct Engine
 
             mixL *= work.volume * gl;
             mixR *= work.volume * gr;
+            limiter.process (mixL, mixR, -0.4f, 60.0f);
 
             // dénormalisation
             if (std::fabs (mixL) < 1.0e-20f) mixL = 0.0f;
